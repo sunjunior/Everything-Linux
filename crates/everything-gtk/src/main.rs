@@ -16,6 +16,8 @@ use everything_core::config::Config;
 use everything_core::ipc::Header;
 use everything_core::model::{QueryOptions, SortBy};
 use everything_core::sdk::LocalEngine;
+
+mod settings;
 const ICON_16: &[u8] = include_bytes!("../assets/icon-16.png");
 const ICON_24: &[u8] = include_bytes!("../assets/icon-24.png");
 const ICON_32: &[u8] = include_bytes!("../assets/icon-32.png");
@@ -651,11 +653,8 @@ fn build_ui(
                     sort: SortBy::RecentDesc,
                     ..Default::default()
                 };
-                let result = engine.search_slots(&text, options);
-                let root_generation = engine.root_generation();
-                let watch_status = engine.watch_status();
-                let msg = match result {
-                    Ok(result) => ResultMsg {
+                let msg = match engine.search_slots_snapshot(&text, options) {
+                    Ok((result, root_generation, watch_status)) => ResultMsg {
                         header: Some(Header {
                             ok: true,
                             count: result.slots.len(),
@@ -673,8 +672,8 @@ fn build_ui(
                     Err(e) => ResultMsg {
                         header: None,
                         slots: Vec::new(),
-                        root_generation,
-                        watch_status,
+                        root_generation: engine.root_generation(),
+                        watch_status: engine.watch_status(),
                         error: Some(e.to_string()),
                     },
                 };
@@ -770,15 +769,16 @@ fn build_ui(
                 }
                 let generation = engine.generation();
                 let root = engine.root_generation();
-                let stale = last_gen.get() != 0
-                    && (generation != last_gen.get() || root != last_root.get());
-                if last_gen.get() == 0 || stale || force_timer.get() {
-                    force_timer.set(false);
+                let first = last_gen.get() == 0;
+                let root_changed = !first && root != last_root.get();
+                let gen_changed = !first && generation != last_gen.get();
+                let force = force_timer.replace(false);
+                if first || root_changed || gen_changed || force {
                     last_gen.set(generation);
                     last_root.set(root);
                     if let Some(last) = LAST_QUERY.get() {
                         let text = last.lock().unwrap().clone();
-                        if !text.is_empty() {
+                        if force || (!first && (root_changed || !text.is_empty())) {
                             let _ = tx.send(text);
                         }
                     }
@@ -876,8 +876,10 @@ fn build_ui(
     // Right-click menu on the tray icon.
     let menu = gtk::Menu::new();
     let open_item = gtk::MenuItem::with_label("打开界面");
+    let settings_item = gtk::MenuItem::with_label("设置…");
     let quit_item = gtk::MenuItem::with_label("退出");
     menu.append(&open_item);
+    menu.append(&settings_item);
     menu.append(&gtk::SeparatorMenuItem::new());
     menu.append(&quit_item);
     menu.show_all();
@@ -887,6 +889,14 @@ fn build_ui(
         open_item.connect_activate(move |_| {
             w.show_all();
             w.present();
+        });
+    }
+    {
+        let a = app.clone();
+        let p = window.clone();
+        let local_settings = local.clone();
+        settings_item.connect_activate(move |_| {
+            settings::open(&a, &p, local_settings.clone());
         });
     }
     {
@@ -948,7 +958,7 @@ fn build_ui(
 }
 
 fn install_tray_handlers(icon: *mut GtkStatusIcon, tray: &'static TrayData) {
-    let tooltip = std::ffi::CString::new("Everything Linux - 双击打开，右键退出").unwrap();
+    let tooltip = std::ffi::CString::new("Everything Linux - 双击打开，右键设置/退出").unwrap();
     unsafe {
         gtk_sys::gtk_status_icon_set_tooltip_text(icon, tooltip.as_ptr());
         gtk_sys::gtk_status_icon_set_visible(icon, 1);
