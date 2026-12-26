@@ -43,7 +43,7 @@ fn internal_paths(config: &Config) -> Vec<PathBuf> {
 
 impl Engine {
     pub fn open(mut config: Config, load_snapshot: bool) -> Result<Self> {
-        let (store, loaded_gen) = if load_snapshot {
+        let (mut store, loaded_gen) = if load_snapshot {
             match persist::load(&config.snapshot_path) {
                 Ok(Some(v)) => v,
                 Ok(None) => (Store::new(), 0),
@@ -61,7 +61,27 @@ impl Engine {
         if config.roots.is_empty() {
             config.roots = config.effective_roots();
         }
-        let initial_gen = loaded_gen.max(1);
+        let mut pruned = false;
+        if !config.roots.is_empty() {
+            let wanted: Vec<PathBuf> = config
+                .roots
+                .iter()
+                .map(|r| std::fs::canonicalize(r).unwrap_or_else(|_| r.clone()))
+                .collect();
+            let stale: Vec<SlotId> = store
+                .roots
+                .iter()
+                .filter(|r| !wanted.contains(&r.path))
+                .map(|r| r.slot)
+                .collect();
+            if !stale.is_empty() {
+                for slot in stale {
+                    store.remove_subtree(slot);
+                }
+                pruned = true;
+            }
+        }
+        let initial_gen = loaded_gen.max(1).saturating_add(u64::from(pruned));
         let now = std::time::Instant::now();
         let internal = internal_paths(&config);
         Ok(Self {
@@ -131,6 +151,8 @@ impl Engine {
         }
         if changed {
             self.rebuild();
+        }
+        if changed || self.has_unsaved_changes() {
             let _ = self.save();
         }
         Ok(())

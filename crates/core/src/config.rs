@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +27,9 @@ pub struct Config {
     pub auto_root: bool,
     /// Executable path used when the auto roots were last resolved.
     pub exe_path: Option<PathBuf>,
+    /// File this configuration was loaded from / should be saved to.
+    #[serde(skip)]
+    pub config_file: Option<PathBuf>,
 }
 
 impl Default for Config {
@@ -54,8 +57,45 @@ impl Default for Config {
             max_results: 100_000,
             auto_root: true,
             exe_path: None,
+            config_file: None,
         }
     }
+}
+
+/// Validate and canonicalize user-supplied roots. Order is preserved, exact
+/// duplicates are dropped, and nested roots are rejected to avoid scanning
+/// and watching the same subtree twice.
+pub fn normalize_roots(roots: &[PathBuf]) -> Result<Vec<PathBuf>> {
+    if roots.is_empty() {
+        return Err(Error::Config("至少需要保留一个索引路径".into()));
+    }
+    let mut out = Vec::new();
+    for path in roots {
+        let abs = std::fs::canonicalize(path)
+            .map_err(|e| Error::Config(format!("无法访问索引路径 {}：{e}", path.display())))?;
+        let meta = std::fs::metadata(&abs)
+            .map_err(|e| Error::Config(format!("无法访问索引路径 {}：{e}", abs.display())))?;
+        if !meta.is_dir() {
+            return Err(Error::Config(format!("不是目录：{}", abs.display())));
+        }
+        std::fs::read_dir(&abs)
+            .map_err(|e| Error::Config(format!("无法读取目录 {}：{e}", abs.display())))?;
+        if !out.contains(&abs) {
+            out.push(abs);
+        }
+    }
+    for (i, a) in out.iter().enumerate() {
+        for b in out.iter().skip(i + 1) {
+            if a.starts_with(b) || b.starts_with(a) {
+                return Err(Error::Config(format!(
+                    "索引路径互相包含：{} 与 {}",
+                    a.display(),
+                    b.display()
+                )));
+            }
+        }
+    }
+    Ok(out)
 }
 
 fn expand_tilde(path: PathBuf) -> PathBuf {
@@ -132,9 +172,15 @@ impl Config {
     pub fn load() -> Result<Self> {
         let path = Self::config_path();
         if !path.exists() {
-            return Ok(Self::default());
+            let mut cfg = Self::default();
+            cfg.config_file = Some(path);
+            return Ok(cfg);
         }
-        let text = std::fs::read_to_string(&path)
+        Self::load_from(&path)
+    }
+
+    pub fn load_from(path: &Path) -> Result<Self> {
+        let text = std::fs::read_to_string(path)
             .map_err(|e| Error::Config(format!("read {}: {e}", path.display())))?;
         let mut cfg: Self = toml::from_str(&text)
             .map_err(|e| Error::Config(format!("parse {}: {e}", path.display())))?;
@@ -146,17 +192,32 @@ impl Config {
         cfg.roots = cfg.roots.into_iter().map(expand_tilde).collect();
         cfg.snapshot_path = expand_tilde(cfg.snapshot_path);
         cfg.socket_path = expand_tilde(cfg.socket_path);
+        cfg.config_file = Some(path.to_path_buf());
         Ok(cfg)
     }
 
     pub fn save(&self) -> Result<()> {
-        let path = Self::config_path();
+        let path = self.config_file.clone().unwrap_or_else(Self::config_path);
+        self.save_to(&path)
+    }
+
+    pub fn save_to(&self, path: &Path) -> Result<()> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let text = toml::to_string_pretty(self)
-            .map_err(|e| Error::Config(format!("serialize: {e}")))?;
-        std::fs::write(&path, text)?;
+        let text =
+            toml::to_string_pretty(self).map_err(|e| Error::Config(format!("serialize: {e}")))?;
+        let mut tmp_os = path.as_os_str().to_os_string();
+        tmp_os.push(".tmp");
+        let tmp = PathBuf::from(tmp_os);
+        if let Err(e) = std::fs::write(&tmp, text) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e.into());
+        }
+        if let Err(e) = std::fs::rename(&tmp, path) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e.into());
+        }
         Ok(())
     }
 }

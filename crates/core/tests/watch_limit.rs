@@ -34,6 +34,7 @@ fn config_for(root: &Path, base: &Path) -> Config {
         max_results: 1000,
         auto_root: false,
         exe_path: None,
+        config_file: None,
     }
 }
 

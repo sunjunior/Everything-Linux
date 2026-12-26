@@ -290,7 +290,7 @@ impl Store {
             out.push(slot);
             stack.extend(self.children(slot));
         }
-        for &slot in &out {
+        for &slot in out.iter().rev() {
             self.remove_entry(slot);
         }
         out
