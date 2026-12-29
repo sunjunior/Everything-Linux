@@ -42,6 +42,7 @@ fn config_for(root: &Path, exe: &Path, base: &Path) -> Config {
         max_results: 1000,
         auto_root: true,
         exe_path: Some(exe.to_path_buf()),
+        config_file: None,
     }
 }
 

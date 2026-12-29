@@ -36,6 +36,7 @@ fn main() -> anyhow::Result<()> {
         max_results: 100_000,
         auto_root: false,
         exe_path: None,
+        config_file: None,
     };
     let engine = Engine::open(cfg, true)?;
     let (files, dirs, generation) = engine.stats();

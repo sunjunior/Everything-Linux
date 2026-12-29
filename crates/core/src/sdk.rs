@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use parking_lot::{Mutex, RwLock};
 
-use crate::config::Config;
+use crate::config::{Config, normalize_roots};
 use crate::engine::Engine;
 use crate::error::Result;
 use crate::model::{QueryOptions, QueryResult};
@@ -66,6 +66,15 @@ impl LocalEngine {
         self.engine.read().clone()
     }
 
+    fn snapshot_current(&self) -> (Arc<Mutex<Engine>>, u64) {
+        let guard = self.engine.read();
+        (guard.clone(), self.root_generation.load(Ordering::SeqCst))
+    }
+
+    pub fn roots(&self) -> Vec<PathBuf> {
+        self.current().lock().config.roots.clone()
+    }
+
     pub fn generation(&self) -> u64 {
         self.current().lock().stats().2
     }
@@ -79,6 +88,21 @@ impl LocalEngine {
 
     pub fn search_slots(&self, q: &str, opts: QueryOptions) -> Result<QueryResult> {
         self.current().lock().search_slots(q, opts)
+    }
+
+    /// Query a specific engine snapshot and return its root epoch together
+    /// with the result and watch status, so a concurrent root swap cannot
+    /// label old slots with the new epoch.
+    pub fn search_slots_snapshot(
+        &self,
+        q: &str,
+        opts: QueryOptions,
+    ) -> Result<(QueryResult, u64, Option<(usize, usize, bool)>)> {
+        let (engine, epoch) = self.snapshot_current();
+        let engine = engine.lock();
+        let result = engine.search_slots(q, opts)?;
+        let watch = engine.watch_status();
+        Ok((result, epoch, watch))
     }
 
     pub fn path(&self, slot: u32) -> Option<PathBuf> {
@@ -167,8 +191,11 @@ impl LocalEngine {
             new_engine.scan_configured_roots()?;
             new_engine.start_monitor()?;
             let new_engine = Arc::new(Mutex::new(new_engine));
-            *self.engine.write() = new_engine;
-            self.root_generation.fetch_add(1, Ordering::SeqCst);
+            {
+                let mut slot = self.engine.write();
+                *slot = new_engine;
+                self.root_generation.fetch_add(1, Ordering::SeqCst);
+            }
             Ok(true)
         })();
 
@@ -177,6 +204,51 @@ impl LocalEngine {
         }
         self.rebuilding.store(false, Ordering::SeqCst);
         result
+    }
+
+    /// Replace all index roots. The old engine keeps serving queries while a
+    /// fresh index is built off-lock; the swap and root epoch bump happen under
+    /// the same write lock. Any failure keeps the old engine and config intact.
+    pub fn replace_roots(&self, roots: Vec<PathBuf>) -> Result<()> {
+        let roots = normalize_roots(&roots)?;
+        let current = self.current();
+        let mut cfg = current.lock().config.clone();
+        cfg.roots = roots;
+        cfg.auto_root = false;
+        cfg.exe_path = None;
+
+        self.rebuilding.store(true, Ordering::SeqCst);
+        drop(current.lock().take_monitor());
+
+        let built = (|| -> Result<Engine> {
+            let mut new_engine = Engine::open(cfg.clone(), false)?;
+            for root in &cfg.roots {
+                new_engine.add_root(root)?;
+            }
+            new_engine.rebuild();
+            new_engine.start_monitor()?;
+            new_engine.save()?;
+            cfg.save()?;
+            Ok(new_engine)
+        })();
+
+        match built {
+            Ok(new_engine) => {
+                let new_engine = Arc::new(Mutex::new(new_engine));
+                {
+                    let mut slot = self.engine.write();
+                    *slot = new_engine;
+                    self.root_generation.fetch_add(1, Ordering::SeqCst);
+                }
+                self.rebuilding.store(false, Ordering::SeqCst);
+                Ok(())
+            }
+            Err(e) => {
+                let _ = current.lock().start_monitor();
+                self.rebuilding.store(false, Ordering::SeqCst);
+                Err(e)
+            }
+        }
     }
 
     pub fn save_config(&self) -> Result<()> {

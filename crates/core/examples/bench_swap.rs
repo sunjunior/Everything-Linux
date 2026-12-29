@@ -47,6 +47,7 @@ fn main() -> anyhow::Result<()> {
         max_results: 100000,
         auto_root: true,
         exe_path: Some(old_root.join("everything-gtk")),
+        config_file: None,
     };
     let engine = Arc::new(LocalEngine::open(cfg, true)?);
     assert!(count(&engine, "everything-gtk") > 0);
