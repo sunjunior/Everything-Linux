@@ -112,6 +112,8 @@ The release workflow builds Linux x86_64, aarch64, and armv7 assets. x86_64 and 
 
 The GUI and CLI read `~/.config/everything-linux/config.toml`.
 
+In the GUI, right-click the tray icon and choose "设置…" to add or remove index roots. Applying the dialog rebuilds the index in the background, saves the roots, and sets `auto_root = false`; the TOML file below remains available for other options and headless use.
+
 ```toml
 # Explicit roots. Multiple roots are supported.
 roots = [

@@ -112,6 +112,8 @@ cargo rustc --release -p everything -- -C target-feature=+crt-static
 
 GUI 和 CLI 读取 `~/.config/everything-linux/config.toml`。
 
+在 GUI 中右键托盘图标选择“设置…”，即可添加或移除索引根路径。点击“应用”后会在后台重建索引并保存根路径，同时将 `auto_root` 设为 `false`；下面的 TOML 仍可用于其他配置和无桌面场景。
+
 ```toml
 # 显式根路径；支持多个根
 roots = [
