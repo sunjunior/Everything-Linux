@@ -9,6 +9,8 @@ use gtk::prelude::*;
 use everything_core::config::normalize_roots;
 use everything_core::sdk::LocalEngine;
 
+use crate::theme;
+
 thread_local! {
     static OPEN_WINDOW: RefCell<Option<Rc<SettingsUi>>> = RefCell::new(None);
 }
@@ -49,37 +51,46 @@ impl SettingsUi {
         window.set_application(Some(app));
         window.set_title("设置 - Everything (Linux)");
         window.set_default_size(560, 380);
+        window.style_context().add_class("everything-window");
         window.set_position(gtk::WindowPosition::Center);
         window.set_icon_name(Some("system-search"));
 
-        let vbox = gtk::Box::new(gtk::Orientation::Vertical, 8);
-        vbox.set_margin_top(12);
+        let vbox = gtk::Box::new(gtk::Orientation::Vertical, 10);
+        vbox.set_margin_top(14);
         vbox.set_margin_bottom(12);
-        vbox.set_margin_start(12);
-        vbox.set_margin_end(12);
+        vbox.set_margin_start(14);
+        vbox.set_margin_end(14);
+        vbox.style_context().add_class("settings-shell");
 
         let heading = gtk::Label::new(Some("索引路径（至少保留一个）"));
+        heading.style_context().add_class("settings-heading");
         heading.set_xalign(0.0);
 
         let list = gtk::ListBox::new();
+        list.style_context().add_class("settings-list");
         list.set_selection_mode(gtk::SelectionMode::None);
         let scroll = gtk::ScrolledWindow::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>);
+        scroll.style_context().add_class("result-card");
         scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
         scroll.set_min_content_height(180);
         scroll.set_vexpand(true);
         scroll.add(&list);
 
         let add = gtk::Button::with_label("添加目录…");
+        theme::set_button_icon(&add, "folder-open", theme::ICON_FOLDER);
         let add_row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         add_row.pack_start(&add, false, false, 0);
 
         let status = gtk::Label::new(Some(""));
+        status.style_context().add_class("status-label");
         status.set_xalign(0.0);
         status.set_hexpand(true);
         status.set_line_wrap(true);
 
         let cancel = gtk::Button::with_label("取消");
+        theme::set_button_icon(&cancel, "window-close", theme::ICON_CLOSE);
         let apply = gtk::Button::with_label("应用");
+        theme::set_button_icon(&apply, "object-select", theme::ICON_CHECK);
         let bottom = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         bottom.pack_start(&status, true, true, 0);
         bottom.pack_end(&apply, false, false, 0);
@@ -183,6 +194,7 @@ impl SettingsUi {
             label.set_selectable(false);
 
             let remove = gtk::Button::with_label("移除");
+            theme::set_button_icon(&remove, "list-remove", theme::ICON_CLOSE);
             {
                 let weak = Rc::downgrade(self);
                 let target = path.clone();

@@ -18,6 +18,7 @@ use everything_core::model::{QueryOptions, SortBy};
 use everything_core::sdk::LocalEngine;
 
 mod settings;
+mod theme;
 const ICON_16: &[u8] = include_bytes!("../assets/icon-16.png");
 const ICON_24: &[u8] = include_bytes!("../assets/icon-24.png");
 const ICON_32: &[u8] = include_bytes!("../assets/icon-32.png");
@@ -467,6 +468,7 @@ fn main() -> anyhow::Result<()> {
     let gtk_ready = gtk::init().is_ok();
     if gtk_ready {
         maybe_reexec_for_im();
+        theme::install();
         let icons = app_icons();
         if !icons.is_empty() {
             gtk::Window::set_default_icon_list(&icons);
@@ -544,15 +546,22 @@ fn build_ui(
         .default_width(900)
         .default_height(600)
         .build();
+    window.style_context().add_class("everything-window");
     let _ = WINDOW.set(WindowRef(window.clone()));
 
-    let vbox = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    vbox.set_margin_top(8);
-    vbox.set_margin_bottom(8);
-    vbox.set_margin_start(8);
-    vbox.set_margin_end(8);
+    let vbox = gtk::Box::new(gtk::Orientation::Vertical, 10);
+    vbox.set_margin_top(14);
+    vbox.set_margin_bottom(12);
+    vbox.set_margin_start(14);
+    vbox.set_margin_end(14);
+    vbox.style_context().add_class("app-shell");
 
     let entry = gtk::Entry::new();
+    entry.style_context().add_class("search-entry");
+    if let Some(pb) = theme::pixbuf(theme::ICON_SEARCH) {
+        entry.set_icon_from_pixbuf(gtk::EntryIconPosition::Primary, Some(&pb));
+        entry.set_icon_activatable(gtk::EntryIconPosition::Primary, false);
+    }
     let _ = ENTRY.set(EntryRef(entry.clone()));
     entry.set_placeholder_text(Some(
         "Search file names...  (e.g. *.rs  size:>1mb  ext:rs|md)",
@@ -587,11 +596,13 @@ fn build_ui(
     tree.set_headers_visible(false);
 
     let scroll = gtk::ScrolledWindow::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>);
+    scroll.style_context().add_class("result-card");
     scroll.set_vexpand(true);
     scroll.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
     scroll.add(&tree);
 
     let status = gtk::Label::new(Some("Ready"));
+    status.style_context().add_class("status-label");
     status.set_xalign(0.0);
 
     vbox.pack_start(&entry, false, false, 0);
@@ -828,10 +839,15 @@ fn build_ui(
                     if let Some(target) = target {
                         let value = target.to_string_lossy().into_owned();
                         let menu = gtk::Menu::new();
-                        let open = gtk::MenuItem::with_label("打开");
-                        let open_path = gtk::MenuItem::with_label("打开路径");
-                        let copy = gtk::MenuItem::with_label("复制完整路径和文件名");
-                        let delete = gtk::MenuItem::with_label("删除");
+                        let open = theme::menu_item("打开", "document-open", theme::ICON_OPEN);
+                        let open_path =
+                            theme::menu_item("打开路径", "folder-open", theme::ICON_FOLDER);
+                        let copy = theme::menu_item(
+                            "复制完整路径和文件名",
+                            "edit-copy",
+                            theme::ICON_COPY,
+                        );
+                        let delete = theme::menu_item("删除", "edit-delete", theme::ICON_DELETE);
                         let v1 = value.clone();
                         open.connect_activate(move |_| open_target(&v1));
                         let v2 = value.clone();
@@ -875,9 +891,9 @@ fn build_ui(
 
     // Right-click menu on the tray icon.
     let menu = gtk::Menu::new();
-    let open_item = gtk::MenuItem::with_label("打开界面");
-    let settings_item = gtk::MenuItem::with_label("设置…");
-    let quit_item = gtk::MenuItem::with_label("退出");
+    let open_item = theme::menu_item("打开界面", "view-restore", theme::ICON_WINDOW);
+    let settings_item = theme::menu_item("设置…", "preferences-system", theme::ICON_SETTINGS);
+    let quit_item = theme::menu_item("退出", "application-exit", theme::ICON_EXIT);
     menu.append(&open_item);
     menu.append(&settings_item);
     menu.append(&gtk::SeparatorMenuItem::new());
