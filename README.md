@@ -29,6 +29,7 @@ A standalone static CLI is also published for scripts and headless systems. It c
 - **Fused GUI**: indexing, querying, and `inotify` run inside `everything-gtk`
 - **Live results**: file creation, deletion, and atomic replacement refresh the current query with a 250 ms debounce
 - **Recent activity first**: GUI results default to newest activity, using `max(mtime, atime)` for each file
+- **Polished dark UI**: built-in gradient background, rounded result card, and icons in result, tray, and settings menus
 - **Background root switch**: a new root is indexed while the old index keeps serving queries
 - **Compact storage**: 48-byte entries, shared name pools, zstd snapshots
 - **Query language**: substrings, `*`/`?`, regex, case/whole-word/path modes, AND/OR/NOT, parentheses
