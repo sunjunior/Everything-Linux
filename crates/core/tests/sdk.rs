@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use everything_core::config::Config;
-use everything_core::model::QueryOptions;
+use everything_core::model::{EntryType, QueryOptions};
 use everything_core::sdk::LocalEngine;
 
 fn temp_dir(tag: &str) -> PathBuf {
@@ -60,10 +60,16 @@ fn sdk_searches_and_switches_root_in_process() {
     assert_eq!(hits.paths, vec![a.join("a-only.txt")]);
     assert_eq!(sdk.status().0, 1);
     assert_eq!(sdk.root_generation(), 1);
+    let hits = sdk.search_slots("a-only", QueryOptions::default()).unwrap();
+    assert_eq!(sdk.slot_kind(hits.slots[0]), Some(EntryType::File));
 
     std::fs::write(a.join("late.txt"), b"x").unwrap();
     sdk.reindex().unwrap();
-    assert_eq!(sdk.root_generation(), 1, "index updates must not bump root epoch");
+    assert_eq!(
+        sdk.root_generation(),
+        1,
+        "index updates must not bump root epoch"
+    );
 
     assert!(sdk.set_auto_root(&new_exe).unwrap());
     assert_eq!(sdk.root_generation(), 2);

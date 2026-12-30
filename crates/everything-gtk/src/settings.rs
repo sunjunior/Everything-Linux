@@ -77,7 +77,7 @@ impl SettingsUi {
         scroll.add(&list);
 
         let add = gtk::Button::with_label("添加目录…");
-        theme::set_button_icon(&add, "folder-open", theme::ICON_FOLDER);
+        theme::set_button_icon(&add, theme::ICON_FOLDER_PLUS);
         let add_row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         add_row.pack_start(&add, false, false, 0);
 
@@ -88,9 +88,9 @@ impl SettingsUi {
         status.set_line_wrap(true);
 
         let cancel = gtk::Button::with_label("取消");
-        theme::set_button_icon(&cancel, "window-close", theme::ICON_CLOSE);
+        theme::set_button_icon(&cancel, theme::ICON_CLOSE);
         let apply = gtk::Button::with_label("应用");
-        theme::set_button_icon(&apply, "object-select", theme::ICON_CHECK);
+        theme::set_button_icon(&apply, theme::ICON_CHECK);
         let bottom = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         bottom.pack_start(&status, true, true, 0);
         bottom.pack_end(&apply, false, false, 0);
@@ -194,7 +194,7 @@ impl SettingsUi {
             label.set_selectable(false);
 
             let remove = gtk::Button::with_label("移除");
-            theme::set_button_icon(&remove, "list-remove", theme::ICON_CLOSE);
+            theme::set_button_icon(&remove, theme::ICON_CLOSE);
             {
                 let weak = Rc::downgrade(self);
                 let target = path.clone();

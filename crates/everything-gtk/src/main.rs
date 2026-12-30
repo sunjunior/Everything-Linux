@@ -572,6 +572,29 @@ fn build_ui(
     let tree = gtk::TreeView::with_model(&store);
     let column = gtk::TreeViewColumn::new();
     column.set_title("Path");
+    let icon_renderer = gtk::CellRendererPixbuf::new();
+    icon_renderer.set_padding(4, 0);
+    gtk::prelude::CellLayoutExt::pack_start(&column, &icon_renderer, false);
+    {
+        let local_icon = local.clone();
+        gtk::prelude::TreeViewColumnExt::set_cell_data_func(
+            &column,
+            &icon_renderer,
+            Some(Box::new(move |_col, cell, model, iter| {
+                let slot: u32 = model.value(iter, 0).get().unwrap_or(u32::MAX);
+                let row_epoch: u64 = model.value(iter, 1).get().unwrap_or(0);
+                let pb = local_icon
+                    .get()
+                    .filter(|engine| engine.root_generation() == row_epoch)
+                    .and_then(|engine| {
+                        let kind = engine.slot_kind(slot)?;
+                        let path = engine.path(slot)?;
+                        theme::file_type_pixbuf(kind, &path)
+                    });
+                cell.set_property("pixbuf", pb);
+            })),
+        );
+    }
     let renderer = gtk::CellRendererText::new();
     gtk::prelude::CellLayoutExt::pack_start(&column, &renderer, true);
     {
@@ -839,15 +862,11 @@ fn build_ui(
                     if let Some(target) = target {
                         let value = target.to_string_lossy().into_owned();
                         let menu = gtk::Menu::new();
-                        let open = theme::menu_item("打开", "document-open", theme::ICON_OPEN);
-                        let open_path =
-                            theme::menu_item("打开路径", "folder-open", theme::ICON_FOLDER);
-                        let copy = theme::menu_item(
-                            "复制完整路径和文件名",
-                            "edit-copy",
-                            theme::ICON_COPY,
-                        );
-                        let delete = theme::menu_item("删除", "edit-delete", theme::ICON_DELETE);
+                        let open = theme::menu_item("打开", theme::ICON_OPEN);
+                        let open_path = theme::menu_item("打开路径", theme::ICON_FOLDER);
+                        let copy =
+                            theme::menu_item("复制完整路径和文件名", theme::ICON_COPY);
+                        let delete = theme::menu_item("删除", theme::ICON_DELETE);
                         let v1 = value.clone();
                         open.connect_activate(move |_| open_target(&v1));
                         let v2 = value.clone();
@@ -891,9 +910,9 @@ fn build_ui(
 
     // Right-click menu on the tray icon.
     let menu = gtk::Menu::new();
-    let open_item = theme::menu_item("打开界面", "view-restore", theme::ICON_WINDOW);
-    let settings_item = theme::menu_item("设置…", "preferences-system", theme::ICON_SETTINGS);
-    let quit_item = theme::menu_item("退出", "application-exit", theme::ICON_EXIT);
+    let open_item = theme::menu_item("打开界面", theme::ICON_WINDOW);
+    let settings_item = theme::menu_item("设置…", theme::ICON_SETTINGS);
+    let quit_item = theme::menu_item("退出", theme::ICON_EXIT);
     menu.append(&open_item);
     menu.append(&settings_item);
     menu.append(&gtk::SeparatorMenuItem::new());
