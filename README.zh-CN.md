@@ -23,6 +23,12 @@ Everything-Linux 是一个 Linux 文件名搜索工具，目标是复刻 voidtoo
 
 同时提供独立静态 CLI，适合脚本和无桌面环境；CLI 可以用 `--local` 在自身进程内完成查询。
 
+## 功能演示
+
+https://github.com/user-attachments/assets/91d98abe-269e-4373-b49e-dc0a6f07dacd
+
+搜索、过滤、打开结果右键菜单，以及从托盘切换索引路径。
+
 ## 特性
 
 - **百万级文件名索引**，按名称排序时结果近乎即时

@@ -23,6 +23,12 @@ Everything-Linux is a Linux filename search tool inspired by the “type and see
 
 A standalone static CLI is also published for scripts and headless systems. It can query the index in-process with `--local`.
 
+## Demo
+
+https://github.com/user-attachments/assets/91d98abe-269e-4373-b49e-dc0a6f07dacd
+
+Search, filter, open the result context menu, and switch index roots from the tray.
+
 ## Highlights
 
 - **Million-file index** with near-instant, name-sorted results
