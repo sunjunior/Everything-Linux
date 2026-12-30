@@ -306,6 +306,11 @@ impl Engine {
         self.store.read().path_of(slot)
     }
 
+    pub fn slot_kind(&self, slot: SlotId) -> Option<EntryType> {
+        let store = self.store.read();
+        store.entry(slot).map(|e| e.kind())
+    }
+
     /// Run a query and render matching paths while holding the store lock once.
     pub fn search_paths(&self, q: &str, opts: QueryOptions) -> Result<(Vec<PathBuf>, QueryResult)> {
         use std::os::unix::ffi::OsStringExt;

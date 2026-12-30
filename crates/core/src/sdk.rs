@@ -9,7 +9,7 @@ use parking_lot::{Mutex, RwLock};
 use crate::config::{Config, normalize_roots};
 use crate::engine::Engine;
 use crate::error::Result;
-use crate::model::{QueryOptions, QueryResult};
+use crate::model::{EntryType, QueryOptions, QueryResult};
 
 pub struct SearchHits {
     pub paths: Vec<PathBuf>,
@@ -107,6 +107,10 @@ impl LocalEngine {
 
     pub fn path(&self, slot: u32) -> Option<PathBuf> {
         self.current().lock().slot_path(slot)
+    }
+
+    pub fn slot_kind(&self, slot: u32) -> Option<EntryType> {
+        self.current().lock().slot_kind(slot)
     }
 
     pub fn search_paths(&self, q: &str, opts: QueryOptions) -> Result<SearchHits> {
